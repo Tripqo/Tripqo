@@ -382,14 +382,16 @@ $('plan-btn').onclick=async function(){
 
   // Realistische schatting per afstandscategorie als er geen live prijs is
   function schatPrijs(info){
+    // Retour-schatting per afstand, afgestemd op echte Travelpayouts retourprijzen
     var t=info.tier;
-    if(t==='kort') return 60+Math.round(Math.random()*60);   // €60-120 Europa dichtbij
-    if(t==='ver')  return 180+Math.round(Math.random()*170); // €180-350 verre bestemmingen
-    return 90+Math.round(Math.random()*110);                  // €90-200 mid Europa/zon
+    if(t==='kort') return 70+Math.round(Math.random()*60);    // €70-130 Europa dichtbij
+    if(t==='ver')  return 200+Math.round(Math.random()*200);  // €200-400 verre bestemmingen
+    return 110+Math.round(Math.random()*90);                   // €110-200 mid Europa/zon
   }
   var rawPrijs = pick.price ? pick.price : schatPrijs(info);
-  // Realistische last-minute opslag op cache-prijs (+25%), afgerond op 5
-  var vluchtPrijs = pick.price ? Math.round((rawPrijs*1.25)/5)*5 : rawPrijs;
+  // Live API-prijs is een echte retourprijs uit de cache (kan paar dagen oud zijn):
+  // kleine last-minute marge van +10%, afgerond op 5. Schatting laten we staan.
+  var vluchtPrijs = pick.price ? Math.round((rawPrijs*1.1)/5)*5 : rawPrijs;
   var totaal=(vluchtPrijs*personen)+(info.ht*nachten);
   actIdx=0;
   var prijsAge = (pick.ageHours!==undefined && pick.ageHours!==null) ? pick.ageHours : null;
