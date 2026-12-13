@@ -23,13 +23,8 @@ export default async function handler(req, res) {
 
   const origin = (req.query.origin || 'AMS').toUpperCase();
   const budget = parseInt(req.query.budget) || 500;
-  const departDate = req.query.depart; // YYYY-MM-DD
-  const returnDate = req.query.ret;
+  // v2/latest gebruikt geen specifieke datum; we tonen de goedkoopste recente retours.
 
-  if (!departDate) return res.status(400).json({ error: 'depart datum ontbreekt' });
-
-  var maand = departDate.substring(0, 7); // YYYY-MM
-  var retMaand = returnDate ? returnDate.substring(0, 7) : null; // YYYY-MM terugreis
   var airports = (origin === 'NL') ? NL_AIRPORTS : [origin];
   var now = Date.now();
   var maxAgeMs = MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
@@ -96,7 +91,6 @@ export default async function handler(req, res) {
     return res.status(200).json({
       success: true,
       origin: origin,
-      depart: departDate,
       count: results.length,
       maxAgeDays: MAX_AGE_DAYS,
       destinations: results
