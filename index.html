@@ -322,21 +322,23 @@ function filterByAirport(codes, origin){
 
 async function fetchDestinations(origin, sfeer, budget, depart, ret){
   try{
-    var url='/api/flights?origin='+origin+'&sfeer='+apiSfeer(sfeer)+'&budget='+budget+'&depart='+depart+(ret?'&ret='+ret:'');
+    var url='/api/flights?origin='+origin+'&budget='+budget+'&depart='+depart+(ret?'&ret='+ret:'');
     var r=await fetch(url);
     if(!r.ok) throw new Error('API fout');
     var data=await r.json();
     if(data && data.success && data.destinations && data.destinations.length>0){
+      // alleen bestemmingen die we kennen
       var known=data.destinations.filter(function(d){return DEST[d.dest]});
-      // filter op luchthaven
-      var allowed=(typeof AIRPORTS!=='undefined' && AIRPORTS[origin]) ? AIRPORTS[origin] : null;
-      if(allowed){ known=known.filter(function(d){return allowed.indexOf(d.dest)>=0}); }
+      // filter op gekozen sfeer (behalve bij 'alles' en 'goedkoop')
+      if(sfeer!=='alles' && sfeer!=='goedkoop'){
+        var bySfeer=known.filter(function(d){return DEST[d.dest].sfeer===sfeer});
+        if(bySfeer.length>0) known=bySfeer; // alleen filteren als er genoeg overblijft
+      }
       if(known.length>0) return {live:true, list:known};
     }
     throw new Error('geen bruikbare data');
   }catch(e){
     var fb=FALLBACK[apiSfeer(sfeer)]||FALLBACK.alles;
-    fb=filterByAirport(fb, origin);
     var list=fb.map(function(code){return {dest:code, price:null}});
     return {live:false, list:list};
   }
@@ -378,7 +380,14 @@ $('plan-btn').onclick=async function(){
   var info=DEST[pick.dest];
   if(!info){var fb=FALLBACK[apiSfeer(sel)]||FALLBACK.alles;info=DEST[fb[0]];pick={dest:fb[0],price:null}}
 
-  var rawPrijs = pick.price ? pick.price : Math.round(70+Math.random()*130);
+  // Realistische schatting per afstandscategorie als er geen live prijs is
+  function schatPrijs(info){
+    var t=info.tier;
+    if(t==='kort') return 60+Math.round(Math.random()*60);   // €60-120 Europa dichtbij
+    if(t==='ver')  return 180+Math.round(Math.random()*170); // €180-350 verre bestemmingen
+    return 90+Math.round(Math.random()*110);                  // €90-200 mid Europa/zon
+  }
+  var rawPrijs = pick.price ? pick.price : schatPrijs(info);
   // Realistische last-minute opslag op cache-prijs (+25%), afgerond op 5
   var vluchtPrijs = pick.price ? Math.round((rawPrijs*1.25)/5)*5 : rawPrijs;
   var totaal=(vluchtPrijs*personen)+(info.ht*nachten);
