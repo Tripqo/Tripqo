@@ -109,7 +109,7 @@ button.big{width:100%;font-size:15px;padding:13px;background:var(--grad)}
     <p class="uppercase" style="margin-bottom:6px">Hoe werkt het?</p>
     <div class="faq-item"><div class="faq-q"><span>Wat is een mystery trip?</span><span style="transition:.2s">+</span></div><div class="faq-a">Je vult je budget, datum en sfeer in. AI kiest een bestemming, hotel en activiteit die daarbij passen — maar je ziet pas waar je heen gaat als je op "onthul" drukt. De spanning van het niet-weten is precies het leuke.</div></div>
     <div class="faq-item"><div class="faq-q"><span>Hoeveel kost het?</span><span style="transition:.2s">+</span></div><div class="faq-a">Tripqo gebruiken is volledig gratis. Je boekt zelf je vlucht, hotel en activiteit via de links die we tonen — tegen de normale prijs, niet duurder.</div></div>
-    <div class="faq-item"><div class="faq-q"><span>Hoe betrouwbaar zijn de prijzen?</span><span style="transition:.2s">+</span></div><div class="faq-a">We tonen "vanaf"-richtprijzen op basis van recent gevonden tickets voor jouw reisdagen, met een realistische last-minute marge. De exacte prijs zie je bij het boeken op de site van de aanbieder. Last minute kunnen prijzen snel veranderen, dus boek snel na de reveal.</div></div>
+    <div class="faq-item"><div class="faq-q"><span>Hoe betrouwbaar zijn de prijzen?</span><span style="transition:.2s">+</span></div><div class="faq-a">We tonen "vanaf"-richtprijzen op basis van recent gevonden retourtickets. Ze geven aan wat een bestemming ongeveer kost. De exacte datum en prijs kies en zie je bij het boeken op de site van de aanbieder. Tip: hoe flexibeler je datum, hoe goedkoper vaak.</div></div>
     <div class="faq-item"><div class="faq-q"><span>Boeken jullie voor mij?</span><span style="transition:.2s">+</span></div><div class="faq-a">Nee, jij boekt zelf via onze links — zo houd jij de controle en betaal je nooit meer dan nodig. Wij doen het zoekwerk en de verrassing.</div></div>
   </div>
 </div>
@@ -119,7 +119,14 @@ button.big{width:100%;font-size:15px;padding:13px;background:var(--grad)}
   <div class="logo" style="font-size:18px;margin-bottom:4px">Tripqo</div>
   <p style="color:var(--text-2);margin:0 0 18px;font-size:14px">Vertel ons je wensen — AI regelt de rest.</p>
   <div class="row2">
-    <div><label>Vertrekdatum</label><input type="date" id="vertrek"></div>
+    <div><label>Wanneer wil je weg?</label>
+      <select id="wanneer">
+        <option value="asap">Zo snel mogelijk</option>
+        <option value="maand" selected>Binnen een maand</option>
+        <option value="kwartaal">Komende 1-3 maanden</option>
+        <option value="flexibel">Maakt niet uit — verras me</option>
+      </select>
+    </div>
     <div><label>Luchthaven</label>
       <select id="luchthaven">
         <option value="NL">🇳🇱 Heel Nederland (goedkoopste)</option>
@@ -320,9 +327,9 @@ function filterByAirport(codes, origin){
   return f.length>0 ? f : codes; // als filter leeg is, val terug op alles
 }
 
-async function fetchDestinations(origin, sfeer, budget, depart, ret){
+async function fetchDestinations(origin, sfeer, budget){
   try{
-    var url='/api/flights?origin='+origin+'&budget='+budget+'&depart='+depart+(ret?'&ret='+ret:'');
+    var url='/api/flights?origin='+origin+'&budget='+budget;
     var r=await fetch(url);
     if(!r.ok) throw new Error('API fout');
     var data=await r.json();
@@ -345,22 +352,18 @@ async function fetchDestinations(origin, sfeer, budget, depart, ret){
 }
 
 $('plan-btn').onclick=async function(){
-  var vertrek=$('vertrek').value,bpp=parseInt($('budget').value),
+  var wanneer=$('wanneer').value,bpp=parseInt($('budget').value),
       nachten=parseInt($('nachten').value),personen=parseInt($('personen').value);
-  if(!vertrek||!bpp||!sel){$('err').style.display='block';return}
+  if(!bpp||!sel){$('err').style.display='block';return}
   $('err').style.display='none';showStep(2);
 
   var origin=$('luchthaven').value;
-  var dDate=new Date(vertrek), rDate=new Date(dDate);
-  rDate.setDate(rDate.getDate()+nachten);
-  function isoDate(x){return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')}
-  var departISO=isoDate(dDate), returnISO=isoDate(rDate);
 
   var msgs=['Last minute deals analyseren','Live vluchten ophalen','Hotels op reviews filteren','Activiteiten selecteren'];
   var mi=0,pct=0;
   var iv=setInterval(function(){pct=Math.min(pct+2,90);$('pbar').style.width=pct+'%';$('load-msg').textContent=msgs[Math.min(Math.floor(mi),msgs.length-1)];if(pct%22===0)mi++;},70);
 
-  var res=await fetchDestinations(origin, sel, bpp, departISO, returnISO);
+  var res=await fetchDestinations(origin, sel, bpp);
 
   clearInterval(iv);$('pbar').style.width='100%';
 
@@ -409,7 +412,7 @@ $('plan-btn').onclick=async function(){
   var dp='';for(var j=0;j<info.dagen.length;j++){dp+='<div style="padding:6px 0;border-bottom:'+(j===info.dagen.length-1?'none':'1px solid var(--border)')+';font-size:14px;color:var(--text-2)"><strong style="color:var(--text);font-weight:600">Dag '+(j+1)+'</strong> — '+info.dagen[j]+'</div>'}
   $('dagplanning').innerHTML=dp;
   $('activity-display').innerHTML=renderActivity(info.acts[0]);
-  tripData={dest:pick.dest,info:info,personen:personen,nachten:nachten,vertrek:vertrek,vluchtPrijs:vluchtPrijs,prijsAge:prijsAge,live:res.live,realOrigin:realOrigin};
+  tripData={dest:pick.dest,info:info,personen:personen,nachten:nachten,wanneer:wanneer,vluchtPrijs:vluchtPrijs,prijsAge:prijsAge,live:res.live,realOrigin:realOrigin};
 
   setTimeout(function(){showStep(3)},500);
 };
@@ -424,7 +427,7 @@ function ddmm(x){return String(x.getDate()).padStart(2,'0')+String(x.getMonth()+
 
 $('reveal-btn').onclick=function(){
   if(!tripData)return;
-  var info=tripData.info,personen=tripData.personen,nachten=tripData.nachten,vertrek=tripData.vertrek;
+  var info=tripData.info,personen=tripData.personen,nachten=tripData.nachten,wanneer=tripData.wanneer;
   var origin=tripData.realOrigin || $('luchthaven').value;
   if(origin==='NL') origin='EIN';
   var act=info.acts[actIdx];
@@ -432,7 +435,10 @@ $('reveal-btn').onclick=function(){
   var origName=apNames[origin]||origin;
   $('reveal-dest').textContent=info.b;
   $('reveal-sub').textContent=nachten+' nachten · '+personen+' personen · veel plezier!';
-  var d=new Date(vertrek),r=new Date(d);r.setDate(r.getDate()+nachten);
+  // Concrete voorbeelddatum voor de zoeklink op basis van "wanneer"-keuze
+  var offset={asap:4,maand:18,kwartaal:45,flexibel:21}[wanneer]||18;
+  var d=new Date();d.setDate(d.getDate()+offset);
+  var r=new Date(d);r.setDate(r.getDate()+nachten);
   // Aviasales zoek-URL: AMS<dag><maand>BCN<dag><maand><personen>
   var searchCode=origin+ddmm(d)+tripData.dest+ddmm(r)+personen;
   var tp='https://www.aviasales.com/search/'+searchCode+'?marker='+AFFILIATE.tp_marker+'&locale=nl&currency=eur';
@@ -440,11 +446,7 @@ $('reveal-btn').onclick=function(){
   var gg='https://www.getyourguide.nl/s/?q='+encodeURIComponent(act.n+' '+info.b.split(',')[0])+(AFFILIATE.gyg_partner!=='JOUW_GYG_ID'?'&partner_id='+AFFILIATE.gyg_partner:'');
   $('link-tp').href=tp;$('tp-label').textContent='Vluchten '+origName+' → '+info.b.split(',')[0];
   if(tripData.vluchtPrijs){
-    var ageTxt='';
-    if(tripData.live && tripData.prijsAge!==null){
-      ageTxt = tripData.prijsAge<24 ? ' · prijs <24u oud' : ' · prijs '+Math.round(tripData.prijsAge/24)+ 'd oud';
-    }
-    $('tp-sub').textContent='vanaf ~€'+tripData.vluchtPrijs+' p.p.'+ageTxt+' — check actuele prijs';
+    $('tp-sub').textContent='richtprijs vanaf ~€'+tripData.vluchtPrijs+' p.p. retour — kies je datum & zie de actuele prijs';
   }
   $('link-booking').href=bk;$('booking-label').textContent=info.hotel;$('booking-stars').textContent='★ '+info.hstars+' sterren · beste prijs-kwaliteit';
   $('link-gyg').href=gg;$('activity-final').innerHTML=renderActivity(act);
