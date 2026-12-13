@@ -23,11 +23,15 @@ export default async function handler(req, res) {
 
   const origin = (req.query.origin || 'AMS').toUpperCase();
   const budget = parseInt(req.query.budget) || 500;
-  // v2/latest gebruikt geen specifieke datum; we tonen de goedkoopste recente retours.
+  // maxdays = hoe ver vooruit de vertrekdatum mag liggen (last-minute focus).
+  // Default 60 dagen; frontend stuurt kleiner venster mee (bv. 7 voor "zo snel mogelijk").
+  const maxDays = parseInt(req.query.maxdays) || 60;
 
   var airports = (origin === 'NL') ? NL_AIRPORTS : [origin];
   var now = Date.now();
+  var today = new Date(); today.setHours(0,0,0,0);
   var maxAgeMs = MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
+  var windowMs = maxDays * 24 * 60 * 60 * 1000;
   var bestPerDest = {};
 
   try {
@@ -59,6 +63,16 @@ export default async function handler(req, res) {
         if (!prijs) continue;
         if (o.actual === false) continue; // alleen nog-geldige prijzen
 
+        // LAST-MINUTE DATUMFILTER: vertrekdatum moet in de toekomst liggen
+        // en binnen het gekozen venster (maxDays). Zo tonen we echt binnenkort-deals.
+        if (o.depart_date) {
+          var dep = new Date(String(o.depart_date).substring(0,10)).getTime();
+          if (!isNaN(dep)) {
+            if (dep < today.getTime()) continue;          // al vertrokken
+            if (dep - today.getTime() > windowMs) continue; // te ver weg
+          }
+        }
+
         // versheid (found_at indien aanwezig)
         var ageHours = null;
         if (o.found_at) {
@@ -79,6 +93,7 @@ export default async function handler(req, res) {
             origin: ap,
             airline: o.airline || null,
             departure: o.depart_date || null,
+            returnDate: o.return_date || null,
             ageHours: ageHours
           };
         }
