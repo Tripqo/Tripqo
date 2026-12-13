@@ -29,6 +29,7 @@ export default async function handler(req, res) {
   if (!departDate) return res.status(400).json({ error: 'depart datum ontbreekt' });
 
   var maand = departDate.substring(0, 7); // YYYY-MM
+  var retMaand = returnDate ? returnDate.substring(0, 7) : null; // YYYY-MM terugreis
   var airports = (origin === 'NL') ? NL_AIRPORTS : [origin];
   var now = Date.now();
   var maxAgeMs = MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
@@ -38,14 +39,15 @@ export default async function handler(req, res) {
     for (var a = 0; a < airports.length; a++) {
       var ap = airports[a];
 
-      // prices_for_dates ZONDER destination = veel goedkoopste routes vanaf deze luchthaven
-      var url = 'https://api.travelpayouts.com/aviasales/v3/prices_for_dates'
+      // v2/prices/latest geeft de meeste dekking (incl. Eindhoven/budget-airlines).
+      // one_way=false = retourprijzen. Geeft goedkoopste recente retours per bestemming.
+      var url = 'https://api.travelpayouts.com/v2/prices/latest'
         + '?origin=' + ap
-        + '&departure_at=' + maand
         + '&currency=eur'
+        + '&period_type=month'
+        + '&one_way=false'
         + '&limit=1000'
-        + '&sorting=price'
-        + '&unique=true'
+        + '&show_to_affiliates=true'
         + '&token=' + token;
 
       var r = await fetch(url);
@@ -58,7 +60,9 @@ export default async function handler(req, res) {
         var o = rows[i];
         var dest = o.destination;
         if (!dest || KNOWN.indexOf(dest) < 0) continue; // alleen bekende bestemmingen
-        if (!o.price) continue;
+        var prijs = o.value; // v2/latest gebruikt 'value' voor de prijs
+        if (!prijs) continue;
+        if (o.actual === false) continue; // alleen nog-geldige prijzen
 
         // versheid (found_at indien aanwezig)
         var ageHours = null;
@@ -71,15 +75,15 @@ export default async function handler(req, res) {
         }
 
         // budget-marge
-        if (o.price > budget * 1.3) continue;
+        if (prijs > budget * 1.3) continue;
 
-        if (!bestPerDest[dest] || o.price < bestPerDest[dest].price) {
+        if (!bestPerDest[dest] || prijs < bestPerDest[dest].price) {
           bestPerDest[dest] = {
             dest: dest,
-            price: o.price,
+            price: prijs,
             origin: ap,
             airline: o.airline || null,
-            departure: o.departure_at || null,
+            departure: o.depart_date || null,
             ageHours: ageHours
           };
         }
